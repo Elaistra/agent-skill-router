@@ -1,0 +1,25 @@
+{
+  "maxInjectPerTurn": 2,
+  "minInputLength": 2,
+  "requireExistingSkill": true,
+  "stateTtlDays": 7,
+  "discussionGuard": { "enabled": true },
+  "routes": [
+    {
+      "id": "docs",
+      "label": "Markdown editor",
+      "skillPath": "skills/docs/SKILL.md",
+      "anyOf": ["markdown", ".md", "文档"],
+      "combo": [["write", "guide"], ["更新", "指南"]],
+      "extraNote": "Check examples before editing."
+    },
+    {
+      "id": "review",
+      "label": "UI review",
+      "skillPath": "skills/review/SKILL.md",
+      "anyOf": ["ui", "界面"],
+      "combo": [["review", "layout"]],
+      "allowInDiscussion": true
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "agent-skill-router": {
+    "PreInvocation": [
+      { "type": "command", "command": "agent-skill-router --adapter antigravity", "timeout": 5 }
+    ]
+  }
+}
