@@ -138,7 +138,8 @@ test('state path precedence and normalized config hashing under the system temp 
   const body = JSON.stringify({ prompt: 'ui', session_id: 's' });
   const alternate = path.join(dir, 'alternate.json');
   const env = { AGENT_SKILL_ROUTER_STATE: alternate };
-  const normal = process.platform === 'win32' ? config.toLowerCase() : config;
+  const physical = fs.realpathSync(config);
+  const normal = process.platform === 'win32' ? physical.toLowerCase() : physical;
   const digest = createHash('sha1').update(normal).digest('hex');
   const expected = path.join(dir, 'agent-skill-router', digest + '.state.json');
   assert.equal(run(['--state', state], body, env).status, 0);
@@ -149,6 +150,37 @@ test('state path precedence and normalized config hashing under the system temp 
   assert.equal(fs.existsSync(expected), false);
   assert.equal(run([], body).status, 0);
   assert.deepEqual(read(expected).conversations.s.injectedIds, ['a']);
+});
+
+test('config directory aliases share one default session history', t => {
+  const { dir, config, run, write } = fixture(t);
+  const actual = path.join(dir, 'project');
+  const alias = path.join(dir, 'workspace');
+  write(routes('a'), path.join(actual, path.basename(config)));
+  fs.symlinkSync(actual, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  const submit = cwd => JSON.parse(run([], JSON.stringify({
+    cwd, prompt: 'ui', session_id: 'same-session',
+  })).stdout);
+  assert.ok(submit(alias).hookSpecificOutput);
+  assert.deepEqual(submit(actual), {});
+  assert.equal(fs.readdirSync(path.join(dir, 'agent-skill-router')).length, 1);
+});
+
+test('a state path through a directory alias cannot overwrite a skill', t => {
+  const { dir, config, data, write } = setup(t);
+  const project = path.join(dir, 'project');
+  const alias = path.join(dir, 'alias');
+  const skill = path.join(project, 'SKILL.md');
+  data.routes[0].skillPath = skill;
+  write(data);
+  write({ conversations: {} }, skill);
+  fs.symlinkSync(project, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  const state = path.join(alias, 'SKILL.md');
+  const before = fs.readFileSync(skill);
+  const response = routePrompt({ prompt: 'ui', session_id: 'one' }, { config, state });
+  assert.ok(response.hookSpecificOutput);
+  assert.deepEqual(fs.readFileSync(skill), before);
+  assert.equal(fs.existsSync(state + '.lock'), false);
 });
 
 test('a mistaken state path cannot replace the config, skill or unrelated files', t => {

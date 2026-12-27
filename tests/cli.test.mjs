@@ -43,6 +43,67 @@ test('starter config keeps discussion reviews and defers editing reminders until
   assert.deepEqual(submit('帮我写文档草稿', 4), {});
 });
 
+test('bare init refuses a shadowed config, explicit init still chooses its own target', t => {
+  const { run, config, dir } = fixture(t);
+  const hidden = path.join(dir, '.agents', 'skill-routes.json');
+  const external = path.join(dir, 'elsewhere', 'config.json');
+  const env = { AGENT_SKILL_ROUTER_CONFIG: external };
+  assert.equal(run(['--init'], '', env).status, 1);
+  assert.deepEqual(fs.readdirSync(dir), []);
+  ok(run(['--init', '--config', hidden], '', env));
+  const result = run(['--init']);
+  assert.equal(result.status, 1);
+  assert.ok(result.stderr.includes(hidden));
+  assert.match(result.stderr, /--config/);
+  assert.deepEqual(fs.readdirSync(dir), ['.agents']);
+  ok(run(['--init', '--config', config]));
+  assert.deepEqual(read(config), read(hidden));
+  assert.equal(run(['--init', '--config', config]).status, 1);
+});
+
+test('explain distinguishes missing files, discussion, keyword misses and disabled routing', t => {
+  const { run, state, write } = fixture(t);
+  const explain = query => ok(run(['--lookup', query, '--explain', '--state', state]));
+  assert.match(ok(run(['--help'])), /--explain/);
+  for (const args of [[], ['--init'], ['--check']]) {
+    assert.equal(run([...args, '--explain']).status, 1);
+  }
+  assert.match(explain(''), /empty/i);
+  ok(run(['--init']));
+  const discussion = explain('只讨论文档和 UI PRIVATE_MARKER');
+  assert.match(discussion, /docs.*discussion/i);
+  assert.match(discussion, /review.*selected/i);
+  assert.doesNotMatch(discussion, /PRIVATE_MARKER/);
+  assert.match(explain('build'), /no keyword/i);
+  assert.match(explain('  文 '), /minInputLength=2/);
+  assert.equal(fs.existsSync(path.dirname(state)), false);
+  write({ conversations: { s: { updatedAt: Date.now(), injectedIds: ['docs'] } } }, state);
+  const before = fs.readFileSync(state);
+  const missing = routes('missing');
+  write({ ...missing, requireExistingSkill: true });
+  assert.match(explain('ui'), /missing.*skillPath.*SKILL\.md/);
+  write({ ...missing, maxInjectPerTurn: 0 });
+  assert.match(explain('ui'), /maxInjectPerTurn=0/);
+  assert.deepEqual(fs.readFileSync(state), before);
+});
+
+test('explain uses lookup scores, stable ties and the same per-turn cap', t => {
+  const { run, write } = fixture(t);
+  const config = routes('z', 'a', 'last');
+  config.routes[2].combo = [['ui', 'design']];
+  write(config);
+  const query = 'UI design';
+  const lookup = ok(run(['--lookup', query]));
+  const explanation = ok(run(['--lookup', query, '--explain']));
+  assert.match(lookup, /- last .*\n- z /);
+  assert.doesNotMatch(lookup, /- a /);
+  assert.match(explanation, /last.*selected.*score=26.*ui\+design/);
+  assert.match(explanation, /\bz\b.*selected.*score=20/);
+  assert.match(explanation, /\ba\b.*maxInjectPerTurn=2.*score=20/);
+  assert.deepEqual(explanation.split('\n').filter(line => line.includes(' — selected'))
+    .map(line => line.split(' ')[0]), ['last', 'z']);
+});
+
 test('check reports independent schema and file failures', t => {
   const { run, write } = fixture(t);
   const good = { id: 'r', skillPath: example, anyOf: ['test'] };

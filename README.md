@@ -18,6 +18,7 @@ A tiny, offline Node.js prompt hook & CLI that matches user intent against your 
 ```sh
 # 1. Try a read-only lookup right away (touches nothing)
 node bin/agent-skill-router.mjs --config examples/skill-routes.example.json --lookup "review UI"
+node bin/agent-skill-router.mjs --config examples/skill-routes.example.json --lookup "just discussing Markdown and UI" --explain
 
 # 2. Or initialize a minimal config + sample skills in your project
 node bin/agent-skill-router.mjs --init
@@ -34,6 +35,17 @@ Expected hook output on first turn:
 Repeat the same execution turn or send `"just discussing Markdown"` and it returns `{}`.
 The example UI review route sets `allowInDiscussion: true`, so `"just discussing UI"` still returns a review reminder without changing session state.
 
+The `--explain` example shows why two routes with the same score have different outcomes.
+
+```text
+review — selected (score=10, hits=ui)
+docs — blocked by discussion guard (score=10, hits=markdown)
+```
+
+The report identifies the active config and lists selected routes in rank order, followed by skipped routes. It shows configured keywords and complete combos, missing skill files, and the per-turn cutoff. Empty or short input and a disabled router get a single reason. The query is never echoed as a whole or saved. Both lookup modes ignore session state, so they cannot diagnose a previous turn's deduplication.
+
+If `.agents/skill-routes.json` or `AGENT_SKILL_ROUTER_CONFIG` takes precedence over the root config, bare `--init` stops before writing. Run `--check` to inspect the active config or choose a destination with `--init --config FILE`. Existing files remain protected.
+
 ## Quick Reference for AI Agents
 
 - **When to use**: When a workspace maintains many local `SKILL.md` files and you want deterministic, zero-token-overhead skill discovery via hooks or manual `--lookup`.
@@ -47,6 +59,7 @@ The example UI review route sets `allowInDiscussion: true`, so `"just discussing
 | :--- | :--- | :--- |
 | *(stdin JSON)* | Host prompt hook mode | Reads/writes session dedupe state (skipped on discussion turns or missing session ID) |
 | `--lookup "<query>"` | Plain-text route lookup for CLI / agent fallback | **None (read-only)** |
+| `--lookup "<query>" --explain` | Show scores and why each route was selected or skipped | **None (read-only)** |
 | `--check` | Validate config schema, regexes, and `skillPath` files | **None (read-only)** |
 | `--init` | Generate starter `skill-routes.json` + sample `SKILL.md` | Creates new files only (refuses overwrite) |
 
@@ -80,7 +93,7 @@ Config discovery order: `--config` → `AGENT_SKILL_ROUTER_CONFIG` → `<payload
 
 ## State, Concurrency & JS API
 
-- **Zero repo pollution**: Default state lives in `os.tmpdir()/agent-skill-router/<sha1(configPath)>.state.json` (override with `--state` or `AGENT_SKILL_ROUTER_STATE`). Raw prompts are never saved.
+- Default state lives in `os.tmpdir()/agent-skill-router/<sha1(configPath)>.state.json` (override with `--state` or `AGENT_SKILL_ROUTER_STATE`). Directory aliases of the same config share one history. When upgrading from a path that used an alias, you may see a reminder once more. Raw prompts are never saved.
 - **Safe locking & recovery**: Uses atomic writes (`0o600` on POSIX), refuses symlink targets, serializes concurrent hooks via a sibling `.lock` file (~400 ms wait), and auto-recovers stale locks older than 30 s.
 - **Library exports** (`src/index.mjs`): `loadConfig`, `matchRoutes`, `isDiscussionPrompt`, `formatOutput`, `routePrompt`.
 

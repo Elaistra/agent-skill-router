@@ -8,7 +8,9 @@ const sha1 = text => createHash('sha1').update(text).digest('hex');
 export function statePathFor(configPath, explicit) {
   const file = explicit || process.env.AGENT_SKILL_ROUTER_STATE;
   if (file) return path.resolve(file);
-  const absolute = path.resolve(configPath);
+  // The host's cwd and the CLI may spell the same project differently
+  // (for example, /var and /private/var on macOS, or a Windows junction).
+  const absolute = resolveTarget(path.resolve(configPath));
   const key = process.platform === 'win32' ? absolute.toLowerCase() : absolute;
   return path.join(os.tmpdir(), 'agent-skill-router', sha1(key) + '.state.json');
 }
@@ -104,12 +106,18 @@ function acquire(file) {
 
 export function withSession(file, input, config, select) {
   const protectedFiles = [config.configPath, ...config.routes.map(route => route.skillPath)];
-  if (protectedFiles.some(p => path.relative(file, p) === '')) return select();
-
   let lock, conversations;
   try {
     const now = Date.now();
     try {
+      // Check possible collisions through directory aliases, without stat'ing every
+      // skill for the usual generated state filename. Prefer a reminder over a write.
+      const key = value => value.normalize('NFC').toLowerCase();
+      const name = key(path.basename(file));
+      const target = key(resolveTarget(file));
+      if (protectedFiles.some(p => key(path.basename(p)) === name && key(resolveTarget(p)) === target)) {
+        return select();
+      }
       lock = acquire(file);
       conversations = readSessions(file, now - config.stateTtlDays * 86400000);
     } catch {
