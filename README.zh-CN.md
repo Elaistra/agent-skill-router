@@ -31,7 +31,8 @@ echo '{"prompt":"review UI","session_id":"demo","turn_id":"1"}' | node bin/agent
 ```json
 {"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"[agent-skill-router] Matched on-demand skills..."}}
 ```
-同一 `turn_id` 重复提交、或发送 `"先别动，只聊聊 UI"` 时，静默返回 `{}`。
+重复提交同一执行轮，或发送 `"先别动，只聊聊文档"` 时，静默返回 `{}`。
+示例中的 UI 审查路由设有 `allowInDiscussion: true`，所以 `"先别动，只聊聊 UI"` 仍会触发审查提醒，且不会改动会话状态。
 
 ## 给 AI Agent 的快速速查
 

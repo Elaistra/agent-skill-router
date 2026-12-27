@@ -2,7 +2,7 @@ import { statSync } from 'node:fs';
 
 const defaultBlocks = [
   /先聊|只聊|想聊聊|随便聊|(?:先|只|仅)讨论|只读|(?:只|仅)(?:盘点|看看|看一眼|分析|评估)|只问问|只谈思路|可行吗|现实吗/,
-  /(?:别|先别|不要|先不|暂不)(?:先|急着|直接|马上)?(?:动|做|写|改|修改|执行|编辑|创建|生成|实现|制作|设计|新建|上手)/,
+  /(?:别|先别|不要|先不|暂不|(?<!可)不可以|(?<!能)不能|不许)(?:先|急着|直接|马上)?(?:动|做|写|改|修改|执行|编辑|创建|生成|实现|制作|设计|新建|上手)/,
   /\b(?:(?:just|only)\s+(?:chat(?:ting)?|talk(?:ing)?|discuss(?:ing)?|plan(?:ning)?)|(?:discussion|planning)[ -]only|read[ -]?only|no (?:edits?|changes?))\b/i,
   /\b(?:don['’]?t|do not|not yet|never)\s+(?:just\s+)?(?:make|create|write|draft|edit|change|modify|touch|implement|start|execute|run|prepare|produce|generate|work on)\b/i,
   /\b(?:before\s+(?:editing|changing|modifying|implementing|writing|coding)|can\s+we\s+(?:just\s+)?(?:talk|discuss|chat)\b|is\s+(?:it|this|that)\b[^.!?\n]{0,40}\bfeasible\b)/i,
