@@ -18,6 +18,7 @@
 ```sh
 # 1. 零改动试跑只读查询（不生成任何文件）
 node bin/agent-skill-router.mjs --config examples/skill-routes.example.json --lookup "只读盘点界面"
+node bin/agent-skill-router.mjs --config examples/skill-routes.example.json --lookup "只讨论文档和 UI" --explain
 
 # 2. 或在项目根目录一键初始化最小配置与示例技能
 node bin/agent-skill-router.mjs --init
@@ -34,6 +35,17 @@ echo '{"prompt":"review UI","session_id":"demo","turn_id":"1"}' | node bin/agent
 重复提交同一执行轮，或发送 `"先别动，只聊聊文档"` 时，静默返回 `{}`。
 示例中的 UI 审查路由设有 `allowInDiscussion: true`，所以 `"先别动，只聊聊 UI"` 仍会触发审查提醒，且不会改动会话状态。
 
+加上 `--explain`，就能看出为什么两条路由同得 10 分，只有 UI 审查入选。
+
+```text
+review — selected (score=10, hits=ui)
+docs — blocked by discussion guard (score=10, hits=文档)
+```
+
+诊断先显示实际使用的配置文件，再按排名列出已选路由和跳过原因。它会列出命中的配置关键词、组合词、缺失的技能文件或名额限制。输入为空、过短或提醒已关闭时，直接提示原因。工具不会回显或保存整段查询。两种查询模式都不读写会话状态，因此无法判断某轮提醒是否已被会话去重。
+
+当 `.agents/skill-routes.json` 或 `AGENT_SKILL_ROUTER_CONFIG` 指向优先级更高的配置时，直接运行 `--init` 会在写入前停下。用 `--check` 检查生效的配置，或用 `--init --config FILE` 明确指定新文件，已有文件仍受保护。
+
 ## 给 AI Agent 的快速速查
 
 - **什么时候用**：本地仓库维护了多个 `SKILL.md`，需要通过 Hook 自动按需提示、或让 Agent 在缺少线索时用 `--lookup` 自行检索匹配技能路径。
@@ -47,6 +59,7 @@ echo '{"prompt":"review UI","session_id":"demo","turn_id":"1"}' | node bin/agent
 | :--- | :--- | :--- |
 | *(stdin JSON)* | 宿主提示词 Hook 模式 | 读写会话去重状态（讨论轮或无 session ID 时跳过） |
 | `--lookup "<短语>"` | 命令行/Agent 纯文本查路由 | **无（纯只读）** |
+| `--lookup "<短语>" --explain` | 显示路由得分及入选或跳过的原因 | **无（纯只读）** |
 | `--check` | 校验路由表配置、正则与文件存在性 | **无（纯只读）** |
 | `--init` | 生成最小 `skill-routes.json` 与示例 `SKILL.md` | 仅新建文件，绝不覆盖已有文件 |
 
@@ -80,7 +93,7 @@ echo '{"prompt":"review UI","session_id":"demo","turn_id":"1"}' | node bin/agent
 
 ## 状态存储、并发与 JS API
 
-- **不污染项目仓库**：状态默认写入 `os.tmpdir()/agent-skill-router/<sha1(configPath)>.state.json`（可用 `--state` 或 `AGENT_SKILL_ROUTER_STATE` 指定），绝不保存用户原始提示词。
+- 状态默认写入 `os.tmpdir()/agent-skill-router/<sha1(configPath)>.state.json`（可用 `--state` 或 `AGENT_SKILL_ROUTER_STATE` 指定），不保存用户原始提示词。同一配置经不同目录别名打开时共用去重记录。如果升级前用过目录别名，升级后可能再提醒一次。
 - **原子写入与死锁自愈**：原子重命名（POSIX `0o600`），拒绝写入符号链接；并发调用用 `.lock` 锁串行保护（约 400 ms 等待窗），超过 30 秒的陈旧遗留锁自动清理恢复。
 - **公共编程接口**（`src/index.mjs`）：`loadConfig`、`matchRoutes`、`isDiscussionPrompt`、`formatOutput`、`routePrompt`。
 

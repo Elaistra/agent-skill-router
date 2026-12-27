@@ -51,8 +51,21 @@ function scoreRoute(route, contains) {
 }
 
 export function matchRoutes(config, text, injected = new Set(), discussion = isDiscussionPrompt(text, config)) {
+  return selectRoutes(config, text, injected, discussion);
+}
+
+export function explainRoutes(config, text) {
+  const skipped = [];
+  const selected = selectRoutes(config, text, new Set(), isDiscussionPrompt(text, config), skipped);
+  return [...selected, ...skipped];
+}
+
+function selectRoutes(config, text, injected, discussion, skipped) {
   const limit = config.maxInjectPerTurn ?? 2;
-  if (!limit || text.trim().length < (config.minInputLength ?? 2)) return [];
+  if (!limit || text.trim().length < (config.minInputLength ?? 2)) {
+    skipped?.push({ reason: limit ? 'too-short' : 'disabled' });
+    return [];
+  }
   const cache = new Map();
   function contains(word) {
     if (!cache.has(word)) cache.set(word, keywordPattern(word).test(text));
@@ -61,11 +74,20 @@ export function matchRoutes(config, text, injected = new Set(), discussion = isD
 
   const matches = [];
   for (const route of config.routes) {
-    if (injected.has(route.id) || (discussion && !route.allowInDiscussion)) continue;
+    if (injected.has(route.id)) continue;
+    const blocked = discussion && !route.allowInDiscussion;
+    // Score blocked routes only on request, to show which rules would have matched.
+    if (blocked && !skipped) continue;
     const match = scoreRoute(route, contains);
-    if (!match.score) continue;
-    if (config.requireExistingSkill !== false && !isSkillFile(route.skillPath)) continue;
-    matches.push(match);
+    if (!match.score) skipped?.push({ ...match, reason: 'no-match' });
+    else if (blocked) skipped.push({ ...match, reason: 'discussion' });
+    else if (config.requireExistingSkill !== false && !isSkillFile(route.skillPath)) {
+      skipped?.push({ ...match, reason: 'missing' });
+    } else matches.push(match);
   }
-  return matches.sort((a, b) => b.score - a.score).slice(0, limit);
+  matches.sort((a, b) => b.score - a.score);
+  if (skipped) {
+    for (const match of matches.slice(limit)) skipped.push({ ...match, reason: 'limit' });
+  }
+  return matches.slice(0, limit);
 }

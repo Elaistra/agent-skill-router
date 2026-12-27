@@ -14,7 +14,6 @@ export function findConfig(explicit, cwd) {
       if (isSkillFile(candidate)) return candidate;
     }
   }
-  throw new Error('Cannot find skill-routes.json. Run --init or specify --config.');
 }
 
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -71,6 +70,7 @@ function validateRoute(route, index, ids, errors) {
 
 export function loadConfig(file, { cwd, check = false } = {}) {
   const configPath = findConfig(file, cwd);
+  if (!configPath) throw new Error('Cannot find skill-routes.json. Run --init or specify --config.');
   const data = JSON.parse(readFileSync(configPath, 'utf8').replace(/^\uFEFF/, ''));
   if (!record(data) || !Array.isArray(data.routes)) throw new Error('Expected a routes array');
   const errors = [];
