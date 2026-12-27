@@ -30,6 +30,19 @@ test('init creates working files, never overwrites, check validates and lookup s
   assert.equal(ok(run(['--lookup', 'build'])), 'No matching skills.');
 });
 
+test('starter config keeps discussion reviews and defers editing reminders until execution', t => {
+  const { run, state } = fixture(t);
+  ok(run(['--init']));
+  const submit = (prompt, turn_id) => JSON.parse(ok(run(['--state', state],
+    JSON.stringify({ prompt, session_id: 'demo', turn_id }))));
+  assert.match(submit('先别动，只聊聊 UI', 1).hookSpecificOutput.additionalContext, /UI review/);
+  assert.deepEqual(submit('不可以写文档草稿', 2), {});
+  assert.deepEqual(submit('just discussing Markdown', 3), {});
+  assert.equal(fs.existsSync(state), false);
+  assert.match(submit('帮我写文档草稿', 4).hookSpecificOutput.additionalContext, /Markdown editor/);
+  assert.deepEqual(submit('帮我写文档草稿', 4), {});
+});
+
 test('check reports independent schema and file failures', t => {
   const { run, write } = fixture(t);
   const good = { id: 'r', skillPath: example, anyOf: ['test'] };

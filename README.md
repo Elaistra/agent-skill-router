@@ -31,7 +31,8 @@ Expected hook output on first turn:
 ```json
 {"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"[agent-skill-router] Matched on-demand skills..."}}
 ```
-Repeat the same `turn_id` (or send `"just discussing UI"`) and it returns `{}`.
+Repeat the same execution turn or send `"just discussing Markdown"` and it returns `{}`.
+The example UI review route sets `allowInDiscussion: true`, so `"just discussing UI"` still returns a review reminder without changing session state.
 
 ## Quick Reference for AI Agents
 

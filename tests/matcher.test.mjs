@@ -76,11 +76,13 @@ test('guard switches, custom regex lists and per-route exemptions', () => {
 
 test('negation inside draft clauses cannot trigger an affirmative override', () => {
   for (const text of ['先聊文档，不要先写草稿', '只讨论，不可以写草稿', '先别动，不可以改副本',
+    '不能改文档', '不许写草稿', '不可以写文档草稿',
     '别急着改代码，先看看 ui', 'is this ui redesign feasible?', 'can we talk about ui first before editing?',
     'do not generate a draft markdown', 'only discuss markdown, do not just write a draft']) {
     assert.equal(isDiscussionPrompt(text), true, text);
   }
   for (const text of ['先别动文档，给我写份草稿', '先讨论，可以写草稿', '虽然刚才说先别动，但现在直接帮我改 ui 吧',
+    '能不能改文档', '可不可以写文档草稿',
     'just discussing markdown, create a markdown draft', 'don\'t edit yet, but now go ahead and fix ui']) {
     assert.equal(isDiscussionPrompt(text), false, text);
   }

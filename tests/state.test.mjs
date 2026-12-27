@@ -187,6 +187,25 @@ test('concurrent hook processes keep each session and clean up the lock', async 
   assert.deepEqual(fs.readdirSync(path.dirname(state)), [path.basename(state)]);
 });
 
+test('an old directory or unrelated file at the lock path cannot stall a hook', t => {
+  const { state, run } = setup(t);
+  const lock = state + '.lock';
+  const past = new Date(Date.now() - 60000);
+  const submit = () => {
+    fs.utimesSync(lock, past, past);
+    const result = run(['--state', state], JSON.stringify({ prompt: 'ui', session_id: 's' }));
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(JSON.parse(result.stdout).hookSpecificOutput);
+    assert.equal(fs.existsSync(state), false);
+  };
+  fs.mkdirSync(lock, { recursive: true });
+  submit();
+  fs.rmdirSync(lock);
+  fs.writeFileSync(lock, 'unrelated');
+  submit();
+  assert.equal(fs.readFileSync(lock, 'utf8'), 'unrelated');
+});
+
 test('stale lock files are recovered automatically instead of permanently disabling state', t => {
   const { ask, state } = setup(t);
   fs.mkdirSync(path.dirname(state), { recursive: true });

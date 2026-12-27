@@ -87,13 +87,16 @@ function acquire(file) {
       fs.closeSync(fs.openSync(lock, 'wx', 0o600));
       return lock;
     } catch (error) {
-      if (error.code !== 'EEXIST') throw error;
+      if (error.code !== 'EEXIST' || attempt >= 40) throw error;
       const lockStat = fs.lstatSync(lock, { throwIfNoEntry: false });
-      if (lockStat && !lockStat.isSymbolicLink() && Date.now() - lockStat.mtimeMs > STALE_LOCK_MS) {
-        try { fs.unlinkSync(lock); } catch { /* Another process may have cleared it. */ }
+      // Our locks are empty regular files. Leave unrelated entries untouched.
+      if (lockStat && (!lockStat.isFile() || lockStat.size !== 0)) throw error;
+      if (lockStat && Date.now() - lockStat.mtimeMs > STALE_LOCK_MS) {
+        try { fs.unlinkSync(lock); } catch (cause) {
+          if (cause.code !== 'ENOENT') throw cause;
+        }
         continue;
       }
-      if (attempt >= 40) throw error;
       Atomics.wait(wait, 0, 0, 10 + (attempt % 5) * 2);
     }
   }
